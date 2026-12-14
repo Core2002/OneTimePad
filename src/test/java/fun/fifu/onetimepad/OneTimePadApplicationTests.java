@@ -29,7 +29,8 @@ import static org.mockito.Mockito.verify;
  */
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.mongo.MongoAutoConfiguration," +
-                "org.springframework.boot.autoconfigure.data.mongo.MongoDataAutoConfiguration"
+                "org.springframework.boot.autoconfigure.data.mongo.MongoDataAutoConfiguration",
+        "onetimepad.persistence.enabled=true"
 })
 class OneTimePadApplicationTests {
     @Autowired

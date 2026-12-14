@@ -1,6 +1,7 @@
 package fun.fifu.onetimepad.controller;
 
 import cn.hutool.core.util.HexUtil;
+import fun.fifu.onetimepad.pojo.PadUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -8,6 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -31,6 +33,14 @@ class OneTimePadControllerTest {
             String decrypted = controller.decryptionApi(controller.arrayToJsonArray(keys));
             assertEquals(plainText, decrypted);
         }
+    }
+
+    @Test
+    void encryptionDoesNotPersistByDefault() {
+        // mongoTemplate 未注入；若默认开启持久化，此处会因调用 insert 而抛出空指针异常
+        PadUnit padUnit = controller.encryptionApi("no persistence by default", 4);
+        assertNotNull(padUnit.getKeyGroupText());
+        assertEquals("no persistence by default", controller.decryptionApi(padUnit.getKeyGroupText()));
     }
 
     @Test

@@ -18,7 +18,7 @@ OneTimePad 将一次一密（One-Time Pad）从「两份密钥」扩展为「n �
 - **n 份协同持有**：密钥组份数支持 2、4、8、16…，可按持有方数量灵活拆分。
 - **输入与完整性校验**：非法份数、畸形密钥组、分额长度不一致或内容损坏均以 `400` 明确拒绝，不会静默返回错误明文。
 - **开箱即用的 REST 接口**：表单参数直接完成加密与解密，无额外 SDK 依赖。
-- **记录持久化**：每次加密的明文、密钥组与算法标识自动写入 MongoDB（`padUnit` 集合）。
+- **可选记录持久化（默认关闭）**：开启 `onetimepad.persistence.enabled=true` 后，每次加密的明文、密钥组与算法标识写入 MongoDB（`padUnit` 集合）。
 - **示例测试**：内置测试演示加密与解密的完整调用链路。
 
 ## 工作原理
@@ -61,9 +61,11 @@ B = P ⊕ R
 | --- | --- |
 | JDK | 11（`pom.xml` 编译目标） |
 | Maven | 3.6+，或直接使用仓库内置 `./mvnw` |
-| MongoDB | 4.0+ |
+| MongoDB | 4.0+（可选，仅开启持久化时需要） |
 
-### 启动 MongoDB
+### 启动 MongoDB（可选）
+
+默认配置不会访问 MongoDB；仅当开启 `onetimepad.persistence.enabled=true` 时才需要启动：
 
 ```bash
 docker run -d --name onetimepad-mongo -p 27017:27017 mongo:5
@@ -90,7 +92,8 @@ java -jar target/OneTimePad-0.0.1-SNAPSHOT.jar
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `spring.data.mongodb.uri` | `mongodb://localhost:27017/database1` | MongoDB 连接串与数据库名 |
+| `onetimepad.persistence.enabled` | `false` | 是否将明文与全部分额写入 MongoDB；默认关闭 |
+| `spring.data.mongodb.uri` | `mongodb://localhost:27017/database1` | MongoDB 连接串与数据库名（仅开启持久化时生效） |
 | `server.port` | `8080` | 未显式配置，沿用 Spring Boot 默认值 |
 
 ## API 参考
@@ -115,6 +118,8 @@ java -jar target/OneTimePad-0.0.1-SNAPSHOT.jar
 | `plaintext` | 本次加密的明文 |
 | `keyGroup` | 原始密钥字节组（Jackson 默认以 Base64 字符串序列化） |
 | `keyGroupText` | 密钥组的权威表示：每份密钥的十六进制串组成的 JSON 数组字符串，可直接用于解密 |
+
+持久化由 `onetimepad.persistence.enabled` 控制（默认 `false`）：关闭时接口仅返回本次加密记录，不写入数据库。
 
 ```bash
 curl -X POST 'http://localhost:8080/api/encryption' \
@@ -187,7 +192,7 @@ Hello, OneTimePad
 
 本仓库的定位是算法演示与接口样例，投入生产前需注意：
 
-- 加密接口会将**明文与全部分额**写入 MongoDB，服务端并非零知识；
+- 默认不落库；若开启 `onetimepad.persistence.enabled`，加密接口会将**明文与全部分额**写入 MongoDB，服务端并非零知识；
 - 接口未提供身份认证、访问控制与限流，且默认以明文 HTTP 暴露；
 - 信封内的 SHA-256 校验和用于发现密钥组错配或数据损坏，不具备对抗恶意伪造的能力：持有全部分额的一方本就可以构造任意明文；
 - 生产部署应至少补齐：TLS、鉴权与授权、分额不落库（仅分发给持有方）、密钥生命周期管理与调用审计。
@@ -205,7 +210,7 @@ Hello, OneTimePad
     │   │   ├── collection/FullBinaryTree.java        # 满二叉树：节点索引、层次与父子关系计算
     │   │   ├── controller/OneTimePadController.java  # 加解密算法与 REST 接口
     │   │   └── pojo/PadUnit.java                     # 加密记录实体
-    │   └── resources/application.properties          # MongoDB 连接配置
+    │   └── resources/application.properties          # MongoDB 连接与持久化开关配置
     └── test/java/fun/fifu/onetimepad
         ├── OneTimePadApplicationTests.java           # 二叉树与加解密集成测试
         └── controller/OneTimePadControllerTest.java  # 参数校验与完整性校验单元测试
@@ -217,7 +222,7 @@ Hello, OneTimePad
 ./mvnw test
 ```
 
-全部测试均不访问数据库，无需预先启动 MongoDB：`OneTimePadApplicationTests` 通过 Mock `MongoTemplate` 验证 `/api/encryption`、`/api/decryption` 的加密—解密往返与持久化调用；`OneTimePadControllerTest` 不依赖 Spring 容器，覆盖篡改分额、混用密钥组、非法份数与畸形输入等校验场景。
+全部测试均不访问数据库，无需预先启动 MongoDB：`OneTimePadApplicationTests` 通过 Mock `MongoTemplate` 验证 `/api/encryption`、`/api/decryption` 的加密—解密往返及开启持久化时的写入调用；`OneTimePadControllerTest` 不依赖 Spring 容器，覆盖默认不落库、篡改分额、混用密钥组、非法份数与畸形输入等校验场景。
 
 ## 许可证
 

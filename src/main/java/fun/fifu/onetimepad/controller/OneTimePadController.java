@@ -11,6 +11,7 @@ import fun.fifu.onetimepad.collection.FullBinaryTree;
 import fun.fifu.onetimepad.pojo.PadUnit;
 import io.vavr.Tuple;
 import io.vavr.Tuple2;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -47,6 +48,12 @@ public class OneTimePadController {
     @Resource
     private MongoTemplate mongoTemplate;
 
+    /**
+     * 是否将明文与全部分额持久化到 MongoDB，默认关闭。
+     */
+    @Value("${onetimepad.persistence.enabled:false}")
+    private boolean persistenceEnabled = false;
+
     @PostMapping("/api/encryption")
     public PadUnit encryptionApi(String plainText, Integer groupNumber) {
         validateGroupNumber(groupNumber);
@@ -59,7 +66,9 @@ public class OneTimePadController {
         padUnit.setPlaintext(plainText);
         padUnit.setKeyGroup(encryption);
         padUnit.setKeyGroupText(arrayToJsonArray(encryption));
-        mongoTemplate.insert(padUnit);
+        if (persistenceEnabled) {
+            mongoTemplate.insert(padUnit);
+        }
         return padUnit;
     }
 
