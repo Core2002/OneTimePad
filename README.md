@@ -19,6 +19,7 @@ OneTimePad 将一次一密（One-Time Pad）从「两份密钥」扩展为「n �
 - **输入与完整性校验**：非法份数、畸形密钥组、分额长度不一致或内容损坏均以 `400` 明确拒绝，不会静默返回错误明文。
 - **开箱即用的 REST 接口**：表单参数直接完成加密与解密，无额外 SDK 依赖。
 - **可选记录持久化（默认关闭）**：开启 `onetimepad.persistence.enabled=true` 后，每次加密的明文、密钥组与算法标识写入 MongoDB（`padUnit` 集合）。
+- **可选内置前端页面（默认关闭）**：开启 `onetimepad.frontend.enabled=true` 后，同一单体应用通过 `/` 提供 HTML/CSS/JS 加密解密页面；默认不注册前端资源，不暴露任何页面。
 - **示例测试**：内置测试演示加密与解密的完整调用链路。
 
 ## 工作原理
@@ -78,6 +79,12 @@ docker run -d --name onetimepad-mongo -p 27017:27017 mongo:5
 java -jar target/OneTimePad-0.0.1-SNAPSHOT.jar
 ```
 
+也可在启动时附加参数，同时开启内置前端页面：
+
+```bash
+java -jar target/OneTimePad-0.0.1-SNAPSHOT.jar --onetimepad.frontend.enabled=true
+```
+
 开发调试可直接以源码模式启动：
 
 ```bash
@@ -93,8 +100,31 @@ java -jar target/OneTimePad-0.0.1-SNAPSHOT.jar
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `onetimepad.persistence.enabled` | `false` | 是否将明文与全部分额写入 MongoDB；默认关闭 |
+| `onetimepad.frontend.enabled` | `false` | 是否提供内置 HTML/CSS/JS 前端页面；默认关闭 |
 | `spring.data.mongodb.uri` | `mongodb://localhost:27017/database1` | MongoDB 连接串与数据库名（仅开启持久化时生效） |
+| `spring.main.lazy-initialization` | `true` | 延迟初始化 Bean；未开启持久化时不会创建 MongoClient，也不连接 MongoDB |
 | `server.port` | `8080` | 未显式配置，沿用 Spring Boot 默认值 |
+
+### 内置前端页面（默认关闭）
+
+前端由 `index.html`、`app.css`、`app.js` 三个静态文件组成，随服务端一起打包为单体应用，通过同源 `fetch` 调用 `/api/encryption` 与 `/api/decryption`，不依赖任何外部 CDN。
+
+出于安全默认值考虑，页面资源位于 `src/main/resources/web/`（而非 Spring Boot 自动暴露的 `static/`），且仅在 `onetimepad.frontend.enabled=true` 时由 `FrontendConfig` 注册映射：
+
+```bash
+# 方式一：命令行参数
+java -jar target/OneTimePad-0.0.1-SNAPSHOT.jar --onetimepad.frontend.enabled=true
+
+# 方式二：修改 src/main/resources/application.properties
+# onetimepad.frontend.enabled=true
+```
+
+开启后访问 `http://localhost:8080/` 即可使用：
+
+- **加密**：输入明文并选择密钥组份数（2～64），查看并逐份复制十六进制分额，或一键复制完整 `keyGroupText`。
+- **解密**：粘贴 `keyGroupText`，还原明文；密钥组不匹配或数据损坏时展示接口返回的错误信息。
+
+未开启时 `/`、`/ui/**` 均返回 `404`，原有 REST 接口行为不变。
 
 ## API 参考
 
@@ -208,11 +238,19 @@ Hello, OneTimePad
     │   ├── java/fun/fifu/onetimepad
     │   │   ├── OneTimePadApplication.java            # Spring Boot 启动类
     │   │   ├── collection/FullBinaryTree.java        # 满二叉树：节点索引、层次与父子关系计算
+    │   │   ├── config/FrontendConfig.java            # 前端资源映射（仅 frontend.enabled=true 时生效）
     │   │   ├── controller/OneTimePadController.java  # 加解密算法与 REST 接口
     │   │   └── pojo/PadUnit.java                     # 加密记录实体
-    │   └── resources/application.properties          # MongoDB 连接与持久化开关配置
+    │   └── resources
+    │       ├── application.properties                # MongoDB 连接与持久化、前端开关配置
+    │       └── web/                                  # 内置前端（默认不对外提供）
+    │           ├── index.html                        # 加密 / 解密页面结构
+    │           ├── app.css                           # 样式（自适应宽屏、窄屏与深色模式）
+    │           └── app.js                            # 同源接口调用、复制与交互逻辑
     └── test/java/fun/fifu/onetimepad
         ├── OneTimePadApplicationTests.java           # 二叉树与加解密集成测试
+        ├── FrontendConfigTest.java                   # 前端默认关闭的验证
+        ├── FrontendEnabledTest.java                  # 开启前端后的页面与接口验证
         └── controller/OneTimePadControllerTest.java  # 参数校验与完整性校验单元测试
 ```
 
@@ -222,7 +260,7 @@ Hello, OneTimePad
 ./mvnw test
 ```
 
-全部测试均不访问数据库，无需预先启动 MongoDB：`OneTimePadApplicationTests` 通过 Mock `MongoTemplate` 验证 `/api/encryption`、`/api/decryption` 的加密—解密往返及开启持久化时的写入调用；`OneTimePadControllerTest` 不依赖 Spring 容器，覆盖默认不落库、篡改分额、混用密钥组、非法份数与畸形输入等校验场景。
+全部测试均不访问数据库，无需预先启动 MongoDB：`OneTimePadApplicationTests` 通过 Mock `MongoTemplate` 验证 `/api/encryption`、`/api/decryption` 的加密—解密往返及开启持久化时的写入调用；`FrontendConfigTest` 验证前端默认关闭时 `/`、`/ui/**` 返回 `404`；`FrontendEnabledTest` 验证开启 `onetimepad.frontend.enabled=true` 后首页转发、静态资源可取且接口不受影响；`OneTimePadControllerTest` 不依赖 Spring 容器，覆盖默认不落库、篡改分额、混用密钥组、非法份数与畸形输入等校验场景。
 
 ## 许可证
 
