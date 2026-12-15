@@ -12,6 +12,7 @@ import fun.fifu.onetimepad.pojo.PadUnit;
 import io.vavr.Tuple;
 import io.vavr.Tuple2;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -45,6 +46,11 @@ public class OneTimePadController {
     private static final Pattern HEX_PATTERN = Pattern.compile("[0-9a-fA-F]+");
     private static final String INVALID_KEY_GROUP_MESSAGE = "密钥组无效：密钥组不匹配或数据已损坏";
 
+    /**
+     * 懒加载注入：仅在开启持久化并真正写入时才触发 MongoTemplate/MongoClient 初始化，
+     * 默认关闭持久化时不会连接 MongoDB。
+     */
+    @Lazy
     @Resource
     private MongoTemplate mongoTemplate;
 

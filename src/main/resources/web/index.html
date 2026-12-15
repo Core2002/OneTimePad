@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <title>OneTimePad · 一次一密</title>
+    <link rel="stylesheet" href="/ui/app.css">
+</head>
+<body>
+<header class="site-header">
+    <div class="container header-inner">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">⊕</span>
+            <div>
+                <h1>OneTimePad</h1>
+                <p class="tagline">一次一密 · 满二叉树密钥拆分与还原</p>
+            </div>
+        </div>
+        <p class="header-note">分额由浏览器同源调用本地服务生成，不依赖外部资源</p>
+    </div>
+</header>
+
+<main class="container">
+    <div class="tabs" role="tablist" aria-label="功能切换">
+        <button type="button" class="tab is-active" id="tab-encrypt" role="tab"
+                aria-selected="true" aria-controls="panel-encrypt">加密
+        </button>
+        <button type="button" class="tab" id="tab-decrypt" role="tab"
+                aria-selected="false" aria-controls="panel-decrypt" tabindex="-1">解密
+        </button>
+    </div>
+
+    <!-- 加密面板 -->
+    <section class="panel" id="panel-encrypt" role="tabpanel" aria-labelledby="tab-encrypt">
+        <form class="card" id="encrypt-form" novalidate>
+            <h2>拆分明文</h2>
+            <p class="card-desc">明文在满二叉树上逐层 XOR 拆分，输出 <code>2<sup>k</sup></code> 份等长分额。只有集齐全部分额才能还原明文。</p>
+
+            <label class="field" for="plain-text">
+                <span class="field-label">明文</span>
+                <textarea id="plain-text" name="plainText" rows="5"
+                          placeholder="输入待加密的文本（支持中文、空白与换行）" required></textarea>
+            </label>
+
+            <div class="field-row">
+                <label class="field" for="group-number">
+                    <span class="field-label">密钥组份数</span>
+                    <select id="group-number" name="groupNumber">
+                        <option value="2">2 份</option>
+                        <option value="4" selected>4 份</option>
+                        <option value="8">8 份</option>
+                        <option value="16">16 份</option>
+                        <option value="32">32 份</option>
+                        <option value="64">64 份</option>
+                    </select>
+                </label>
+                <button type="submit" class="btn btn-primary" id="encrypt-btn">加密</button>
+            </div>
+
+            <p class="message message-error" id="encrypt-error" role="alert" hidden></p>
+        </form>
+
+        <section class="card result-card" id="encrypt-result" hidden aria-live="polite">
+            <div class="result-head">
+                <div>
+                    <h2>密钥组</h2>
+                    <p class="result-meta" id="encrypt-meta"></p>
+                </div>
+                <div class="actions">
+                    <button type="button" class="btn" id="copy-all-btn">复制全部</button>
+                    <button type="button" class="btn btn-ghost" id="to-decrypt-btn">用于解密</button>
+                </div>
+            </div>
+            <p class="hint">分额顺序不可调整，需全部分额共同解密。请通过各自独立的渠道分发并妥善保管。</p>
+            <ol class="shares" id="shares-list"></ol>
+        </section>
+    </section>
+
+    <!-- 解密面板 -->
+    <section class="panel" id="panel-decrypt" role="tabpanel" aria-labelledby="tab-decrypt" hidden>
+        <form class="card" id="decrypt-form" novalidate>
+            <h2>还原明文</h2>
+            <p class="card-desc">粘贴加密接口返回的 <code>keyGroupText</code>（十六进制分额组成的 JSON 数组），服务端自底向上合并并校验完整性。</p>
+
+            <label class="field" for="key-group-json">
+                <span class="field-label">密钥组（JSON 数组）</span>
+                <textarea id="key-group-json" name="hexKeyGroupJson" rows="8"
+                          placeholder='["2fc097…", "2816ca…"]' spellcheck="false" required></textarea>
+            </label>
+
+            <div class="field-row">
+                <span class="field-spacer"></span>
+                <button type="submit" class="btn btn-primary" id="decrypt-btn">解密</button>
+            </div>
+
+            <p class="message message-error" id="decrypt-error" role="alert" hidden></p>
+        </form>
+
+        <section class="card result-card" id="decrypt-result" hidden aria-live="polite">
+            <div class="result-head">
+                <h2>还原结果</h2>
+                <button type="button" class="btn" id="copy-plain-btn">复制明文</button>
+            </div>
+            <pre class="plaintext" id="plaintext-output"></pre>
+        </section>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <div class="container">
+        <p>OneTimePad · 基于满二叉树的一次一密密钥拆分与还原 · MIT License</p>
+    </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="/ui/app.js"></script>
+</body>
+</html>
